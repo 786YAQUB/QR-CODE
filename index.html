@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Studio Pro | Designer QR Generator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- QRCode.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        
+        :root {
+            --bg-main: #f1f5f9;
+            --bg-dot: #cbd5e1;
+            --glass-bg: rgba(255, 255, 255, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --card-bg: #ffffff;
+            --input-bg: #f8fafc;
+            --drop-border: #cbd5e1;
+        }
+
+        .dark {
+            --bg-main: #020617;
+            --bg-dot: #1e293b;
+            --glass-bg: rgba(15, 23, 42, 0.8);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --card-bg: #1e293b;
+            --input-bg: #0f172a;
+            --drop-border: #334155;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
+            background-size: 32px 32px;
+            color: var(--text-main);
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+        }
+
+        .style-card, .theme-card, .bg-pattern-card {
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 2px solid transparent;
+            background-color: var(--card-bg);
+        }
+
+        .style-card:hover, .bg-pattern-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        .active-ring {
+            border-color: #3b82f6 !important;
+            background-color: rgba(59, 130, 246, 0.1) !important;
+        }
+
+        #qrcode-container canvas {
+            max-width: 100%;
+            height: auto !important;
+            border-radius: 12px;
+            display: block;
+        }
+
+        .custom-slider {
+            -webkit-appearance: none;
+            height: 6px;
+            background: var(--bg-dot);
+            border-radius: 5px;
+            outline: none;
+        }
+
+        .custom-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #3b82f6;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        /* Patterns */
+        .pattern-grid { background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px); background-size: 10px 10px; }
+        .pattern-dots { background-image: radial-gradient(circle, var(--bg-dot) 2px, transparent 0); background-size: 15px 15px; }
+        .pattern-stripes { background: linear-gradient(45deg, var(--bg-main) 25%, var(--bg-dot) 25%, var(--bg-dot) 50%, var(--bg-main) 50%, var(--bg-main) 75%, var(--bg-dot) 75%, var(--bg-dot) 100%); background-size: 20px 20px; }
+    
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .drop-zone {
+            border: 2px dashed var(--drop-border);
+            transition: all 0.2s ease;
+        }
+        .drop-zone.dragover {
+            border-color: #3b82f6;
+            background-color: rgba(59, 130, 246, 0.05);
+            transform: scale(1.01);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 sm:p-8">
+
+    
+    <div class="w-full max-w-2xl">
+        <div class="glass rounded-[2.5rem] shadow-2xl overflow-hidden">
+            <!-- Header section -->
+            <div class="bg-slate-900 p-10 text-center relative overflow-hidden">
+                <!-- Theme Toggle (top-right) -->
+                <div class="absolute top-4 right-4 z-30">
+                    <button id="theme-toggle" aria-label="Toggle theme" onclick="toggleTheme()" class="p-3 rounded-full flex items-center justify-center hover:scale-110 transition-transform active:scale-90 bg-transparent border border-transparent">
+                        <span id="theme-icon-light" class="hidden text-lg">☀️</span>
+                        <span id="theme-icon-dark" class="text-lg">🌙</span>
+                    </button>
+                </div>
+                <div class="absolute inset-0 opacity-20 pointer-events-none pattern-grid"></div>
+                <h1 class="text-4xl font-black text-white tracking-tight mb-2 relative z-10">QR Studio <span class="text-blue-500">Pro</span></h1>
+                <p class="text-slate-400 text-sm font-medium relative z-10 uppercase tracking-[0.2em]">Premium Designer Engine</p>
+            </div>
+       
+
+            <div class="p-8 space-y-8">
+                <!-- Content Input -->
+                <div class="space-y-3">
+                    <label class="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Destination URL or Text</label>
+                    <input type="text" id="user-input" oninput="refreshIfVisible()" placeholder="https://your-brand.com" 
+                        class="w-full px-6 py-4 border border-transparent rounded-2xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all placeholder-slate-500 font-semibold text-lg" style="background-color: var(--input-bg);" />
+                </div>
+
+                <!-- Main Action -->
+                <button id="main-gen-btn" onclick="generateQR()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-5 px-6 rounded-2xl transition-all shadow-xl hover:shadow-blue-500/20 flex items-center justify-center gap-3 group transform active:scale-[0.98]">
+                    <span>Generate Designer QR</span>
+                    <svg class="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                </button>
+
+                <!-- ADVANCED DRAWER -->
+                <div class="border-t border-slate-200/50 pt-4">
+                    <button onclick="toggleAdvanced()" class="w-full py-2 flex items-center justify-center gap-2 text-slate-400 hover:text-blue-500 transition-colors font-bold text-sm">
+                        <span id="adv-text">Customization & Backgrounds</span>
+                        <svg id="adv-icon" class="w-4 h-4 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </button>
+                    
+                    <div id="advanced-panel" class="hidden mt-6 space-y-8 animate-fade-in pb-4">
+                        
+                        <!-- Aesthetic Style -->
+                        <div class="space-y-3">
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Aesthetic Pattern</label>
+                            <div class="grid grid-cols-3 gap-4">
+                                <div onclick="setStyle('square')" id="style-square" class="style-card active-ring p-4 rounded-2xl shadow-sm flex flex-col items-center gap-2">
+                                    <div class="w-8 h-8 bg-slate-800 dark:bg-slate-200 rounded-sm"></div>
+                                    <span class="text-[10px] font-bold">Classic</span>
+                                </div>
+                                <div onclick="setStyle('dots')" id="style-dots" class="style-card p-4 rounded-2xl shadow-sm flex flex-col items-center gap-2">
+                                    <div class="w-8 h-8 bg-slate-800 dark:bg-slate-200 rounded-full"></div>
+                                    <span class="text-[10px] font-bold">Modern Dots</span>
+                                </div>
+                                <div onclick="setStyle('fluid')" id="style-fluid" class="style-card p-4 rounded-2xl shadow-sm flex flex-col items-center gap-2">
+                                    <div class="w-8 h-8 bg-slate-800 dark:bg-slate-200 rounded-lg rotate-45 scale-75"></div>
+                                    <span class="text-[10px] font-bold">Fluid Soft</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Background Options -->
+                        <div class="space-y-4">
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Background Engine</label>
+                            
+                            <!-- Patterns Toggle -->
+                            <div class="grid grid-cols-4 gap-3">
+                                <div onclick="setBgMode('solid')" id="bg-solid" class="bg-pattern-card active-ring h-12 rounded-xl flex items-center justify-center text-[10px] font-bold">Solid</div>
+                                <div onclick="setBgMode('grid')" id="bg-grid" class="bg-pattern-card h-12 rounded-xl flex items-center justify-center pattern-grid border border-slate-200/20"></div>
+                                <div onclick="setBgMode('dots')" id="bg-dots" class="bg-pattern-card h-12 rounded-xl flex items-center justify-center pattern-dots border border-slate-200/20"></div>
+                                <div onclick="setBgMode('stripes')" id="bg-stripes" class="bg-pattern-card h-12 rounded-xl flex items-center justify-center pattern-stripes border border-slate-200/20"></div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="p-3 rounded-2xl border border-slate-200/20 flex items-center justify-between" style="background-color: var(--card-bg);">
+                                    <span class="text-[10px] font-bold text-slate-400 uppercase">QR Color</span>
+                                    <input type="color" id="color-dark" value="#0f172a" oninput="refreshIfVisible()" class="w-10 h-10 rounded-lg cursor-pointer border-none bg-transparent" />
+                                </div>
+                                <div class="p-3 rounded-2xl border border-slate-200/20 flex items-center justify-between" style="background-color: var(--card-bg);">
+                                    <span class="text-[10px] font-bold text-slate-400 uppercase">BG Color</span>
+                                    <input type="color" id="color-light" value="#ffffff" oninput="refreshIfVisible()" class="w-10 h-10 rounded-lg cursor-pointer border-none bg-transparent" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Logo & Brand -->
+                        <div class="space-y-4">
+                            <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Branding & Logo</label>
+                            
+                            <!-- Drag and Drop Zone -->
+                            <div id="drop-zone" class="drop-zone w-full p-8 rounded-2xl flex flex-col items-center justify-center gap-3 cursor-pointer group" onclick="document.getElementById('logo-input').click()">
+                                <input type="file" id="logo-input" accept="image/*" class="hidden" />
+                                <div class="w-12 h-12 bg-blue-500/10 rounded-full flex items-center justify-center text-blue-500 group-hover:scale-110 transition-transform">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </div>
+                                <div class="text-center">
+                                    <p class="text-sm font-bold text-slate-600 dark:text-slate-300">Drop brand logo here</p>
+                                    <p class="text-[10px] font-medium text-slate-400">or click to browse files</p>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                <div class="space-y-2">
+                                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Logo Size</label>
+                                    <div class="flex items-center gap-4 py-2">
+                                        <input type="range" id="logo-size-slider" min="10" max="35" step="1" value="20" oninput="refreshIfVisible()" class="flex-1 custom-slider" />
+                                        <span id="logo-label" class="text-[10px] font-bold text-slate-500 w-8">20%</span>
+                                    </div>
+                                </div>
+                                <div class="space-y-2">
+                                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Bottom Caption</label>
+                                    <input type="text" id="qr-title" oninput="refreshIfVisible()" placeholder="e.g. Scan to Pay" 
+                                        class="w-full px-4 py-3 border border-transparent rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm font-medium" style="background-color: var(--input-bg);" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RESULT SECTION -->
+            <div id="qrcode-wrapper" class="hidden p-10 border-t border-slate-200/50 animate-fade-in" style="background-color: var(--input-bg);">
+                <div class="flex flex-col items-center">
+                    <div id="qrcode-container" class="relative p-8 bg-white rounded-[2.5rem] shadow-2xl border border-white inline-block overflow-hidden transition-all duration-500 hover:scale-[1.02]">
+                        <!-- Canvas Renders Here -->
+                    </div>
+                    
+                    <div class="mt-10 w-full flex gap-4">
+                        <button onclick="downloadQR()" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-black py-5 px-6 rounded-2xl transition-all shadow-lg shadow-emerald-500/20 flex justify-center items-center gap-3 group">
+                            <svg class="w-6 h-6 group-hover:translate-y-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                            Export High-Res PNG
+                        </button>
+                    </div>
+                    <p class="mt-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">ECC Level: High (H) &bull; 300 DPI Export</p>
+                </div>
+            </div>
+        </div>
+        <p class="text-center mt-8 text-[10px] font-bold text-slate-400 uppercase tracking-[0.3em]">Crafted for Designers</p>
+    </div>
+
+    <script>
+        let selectedLogo = null;
+        let currentStyle = 'square';
+        let bgMode = 'solid';
+
+        function toggleTheme() {
+            const body = document.body;
+            const darkIcon = document.getElementById('theme-icon-dark');
+            const lightIcon = document.getElementById('theme-icon-light');
+
+            body.classList.toggle('dark');
+            const isDark = body.classList.contains('dark');
+
+            darkIcon.classList.toggle('hidden', isDark);
+            lightIcon.classList.toggle('hidden', !isDark);
+
+            try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch(e) { }
+        }
+
+        function initTheme() {
+            try {
+                const stored = localStorage.getItem('theme');
+                const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                const mode = stored ? stored : (prefersDark ? 'dark' : 'light');
+                if (mode === 'dark') document.body.classList.add('dark');
+            } catch(e) { }
+
+            const isDark = document.body.classList.contains('dark');
+            const darkIcon = document.getElementById('theme-icon-dark');
+            const lightIcon = document.getElementById('theme-icon-light');
+            if (darkIcon && lightIcon) {
+                darkIcon.classList.toggle('hidden', isDark);
+                lightIcon.classList.toggle('hidden', !isDark);
+            }
+        }
+
+        // Initialize theme on load
+        initTheme();
+
+        function setStyle(style) {
+            currentStyle = style;
+            document.querySelectorAll('.style-card').forEach(card => card.classList.remove('active-ring'));
+            document.getElementById(`style-${style}`).classList.add('active-ring');
+            refreshIfVisible();
+        }
+
+        function setBgMode(mode) {
+            bgMode = mode;
+            document.querySelectorAll('.bg-pattern-card').forEach(card => card.classList.remove('active-ring'));
+            document.getElementById(`bg-${mode}`).classList.add('active-ring');
+            refreshIfVisible();
+        }
+
+        function refreshIfVisible() {
+            document.getElementById('logo-label').innerText = document.getElementById('logo-size-slider').value + '%';
+            if (!document.getElementById("qrcode-wrapper").classList.contains("hidden")) {
+                generateQR();
+            }
+        }
+
+        // Handle File Input and Drag & Drop
+        const logoInput = document.getElementById('logo-input');
+        const dropZone = document.getElementById('drop-zone');
+
+        function processFile(file) {
+            if (file && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => { 
+                        selectedLogo = img; 
+                        refreshIfVisible(); 
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        logoInput.addEventListener('change', (e) => processFile(e.target.files[0]));
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            processFile(e.dataTransfer.files[0]);
+        });
+
+        function toggleAdvanced() {
+            const panel = document.getElementById('advanced-panel');
+            const icon = document.getElementById('adv-icon');
+            const isHidden = panel.classList.contains('hidden');
+            panel.classList.toggle('hidden');
+            icon.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+
+        function drawPattern(ctx, mode, width, height, color) {
+            ctx.save();
+            ctx.fillStyle = color;
+            ctx.globalAlpha = 0.2;
+
+            if (mode === 'grid') {
+                const step = 20;
+                ctx.beginPath();
+                for (let x = 0; x <= width; x += step) {
+                    ctx.moveTo(x, 0); ctx.lineTo(x, height);
+                }
+                for (let y = 0; y <= height; y += step) {
+                    ctx.moveTo(0, y); ctx.lineTo(width, y);
+                }
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 0.5;
+                ctx.stroke();
+            } else if (mode === 'dots') {
+                const step = 20;
+                for (let x = 10; x < width; x += step) {
+                    for (let y = 10; y < height; y += step) {
+                        ctx.beginPath();
+                        ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            } else if (mode === 'stripes') {
+                const step = 30;
+                ctx.lineWidth = 10;
+                ctx.strokeStyle = color;
+                for (let i = -width; i < width + height; i += step) {
+                    ctx.beginPath();
+                    ctx.moveTo(i, 0);
+                    ctx.lineTo(i + height, height);
+                    ctx.stroke();
+                }
+            }
+            ctx.restore();
+        }
+
+        function generateQR() {
+            const userInput = document.getElementById("user-input").value.trim();
+            const wrapper = document.getElementById("qrcode-wrapper");
+            const container = document.getElementById("qrcode-container");
+
+            if (!userInput) return;
+            
+            container.innerHTML = ''; 
+            const size = 300;
+            const colorDark = document.getElementById("color-dark").value;
+            const colorLight = document.getElementById("color-light").value;
+
+            const tempDiv = document.createElement('div');
+            const qr = new QRCode(tempDiv, {
+                text: userInput,
+                width: size,
+                height: size,
+                correctLevel: QRCode.CorrectLevel.H
+            });
+
+            setTimeout(() => {
+                const modules = qr._oQRCode.modules;
+                const count = modules.length;
+                const mSize = size / count;
+
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                // Draw Background
+                ctx.fillStyle = colorLight;
+                ctx.fillRect(0, 0, size, size);
+                
+                // Draw Patterns
+                if (bgMode !== 'solid') {
+                    drawPattern(ctx, bgMode, size, size, colorDark);
+                }
+
+                // QR Draw
+                ctx.fillStyle = colorDark;
+                for (let r = 0; r < count; r++) {
+                    for (let c = 0; c < count; c++) {
+                        if (modules[r][c]) {
+                            const isFinder = (r < 7 && c < 7) || (r < 7 && c >= count - 7) || (r >= count - 7 && c < 7);
+                            const x = c * mSize, y = r * mSize;
+
+                            if (isFinder || currentStyle === 'square') {
+                                ctx.fillRect(x, y, mSize + 0.5, mSize + 0.5);
+                            } else if (currentStyle === 'dots') {
+                                ctx.beginPath();
+                                ctx.arc(x + mSize/2, y + mSize/2, (mSize/2) * 0.85, 0, Math.PI * 2);
+                                ctx.fill();
+                            } else if (currentStyle === 'fluid') {
+                                const radius = mSize * 0.4;
+                                ctx.beginPath();
+                                if (ctx.roundRect) ctx.roundRect(x + 0.5, y + 0.5, mSize - 1, mSize - 1, radius);
+                                else ctx.fillRect(x, y, mSize, mSize);
+                                ctx.fill();
+                            }
+                        }
+                    }
+                }
+
+                container.appendChild(canvas);
+                applyLogo(canvas, colorLight);
+                wrapper.classList.remove("hidden");
+            }, 50);
+        }
+
+        function applyLogo(canvas, bgColor) {
+            if (!selectedLogo) return;
+            const ctx = canvas.getContext('2d');
+            const percent = parseInt(document.getElementById('logo-size-slider').value) / 100;
+            const lSize = canvas.width * percent;
+            const pos = (canvas.width - lSize) / 2;
+
+            ctx.fillStyle = bgColor;
+            ctx.beginPath();
+            const rad = lSize * 0.2;
+            if (ctx.roundRect) ctx.roundRect(pos - 6, pos - 6, lSize + 12, lSize + 12, rad);
+            else ctx.fillRect(pos - 6, pos - 6, lSize + 12, lSize + 12);
+            ctx.fill();
+            
+            ctx.drawImage(selectedLogo, pos, pos, lSize, lSize);
+        }
+
+        function downloadQR() {
+            const canvas = document.querySelector('#qrcode-container canvas');
+            if (!canvas) return;
+
+            const title = document.getElementById("qr-title").value.trim();
+            const bgColor = document.getElementById("color-light").value;
+            const textColor = document.getElementById("color-dark").value;
+
+            const padding = 60;
+            const textSpace = title ? 100 : 0;
+            const dCanvas = document.createElement('canvas');
+            const dCtx = dCanvas.getContext('2d');
+
+            dCanvas.width = canvas.width + (padding * 2);
+            dCanvas.height = canvas.height + (padding * 2) + textSpace;
+
+            dCtx.fillStyle = bgColor;
+            dCtx.fillRect(0, 0, dCanvas.width, dCanvas.height);
+            
+            if (bgMode !== 'solid') {
+                drawPattern(dCtx, bgMode, dCanvas.width, dCanvas.height, textColor);
+            }
+
+            dCtx.drawImage(canvas, padding, padding);
+
+            if (title) {
+                dCtx.fillStyle = textColor;
+                dCtx.font = `900 ${Math.max(24, canvas.width/12)}px 'Inter', sans-serif`;
+                dCtx.textAlign = "center";
+                dCtx.letterSpacing = "2px";
+                dCtx.fillText(title.toUpperCase(), dCanvas.width / 2, dCanvas.height - padding);
+            }
+
+            const link = document.createElement('a');
+            link.download = `QRStudio_Pro_${Date.now()}.png`;
+            link.href = dCanvas.toDataURL("image/png");
+            link.click();
+        }
+    </script>
+</body>
+</html>
